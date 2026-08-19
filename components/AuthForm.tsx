@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useActionState } from 'react'
 import { type AuthState, signIn, signUp } from '@/app/login/actions'
-import { DeviceFrame } from './DeviceFrame'
+import { AppShell } from './AppShell'
 
 export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
   const isSignup = mode === 'signup'
@@ -13,7 +13,7 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
   )
 
   return (
-    <DeviceFrame>
+    <AppShell>
       <div className="screen">
         <div className="scroll gate">
           <div className="gatehead">
@@ -79,6 +79,6 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
           </p>
         </div>
       </div>
-    </DeviceFrame>
+    </AppShell>
   )
 }

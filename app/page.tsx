@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { DeviceFrame } from '@/components/DeviceFrame'
+import { AppShell } from '@/components/AppShell'
 import { App } from '@/components/App'
 import { getPacks } from '@/lib/data'
 import { getCurrentUser } from '@/lib/auth'
@@ -22,7 +22,7 @@ export default async function Page() {
   const weekStart = resolveWeekStart(cal, user.weekStart)
 
   return (
-    <DeviceFrame>
+    <AppShell>
       <App
         packs={packs}
         today={today}
@@ -33,6 +33,6 @@ export default async function Page() {
         weekStartSetting={user.weekStart}
         userName={user.name ?? user.email}
       />
-    </DeviceFrame>
+    </AppShell>
   )
 }
