@@ -1,0 +1,49 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated"
+}
+
+/// A prepaid bundle of classes — e.g. "30 vinyasa sessions for $360".
+model Pack {
+  id        String    @id @default(cuid())
+  name      String
+  teacher   String
+  /// Sessions included in the pack.
+  total     Int
+  /// What the whole pack cost, in major currency units.
+  price     Decimal   @db.Decimal(10, 2)
+  /// Sessions burned before tracking started in this app.
+  prior     Int       @default(0)
+  /// Position in the palette; keeps a pack's colour stable across reorders.
+  hue       Int       @default(0)
+  expiresAt DateTime? @db.Date
+  paidOn    DateTime? @db.Date
+  archived  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  sessions Session[]
+
+  @@index([archived, createdAt])
+}
+
+/// One attended class, burned from a pack.
+model Session {
+  id     String   @id @default(cuid())
+  packId String
+  /// Calendar day the class was attended. Date-only: no session is "at 14:03".
+  date   DateTime @db.Date
+
+  createdAt DateTime @default(now())
+
+  pack Pack @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  /// A pack can only be burned once per day — this is what makes "I went
+  /// today" idempotent under double-taps and concurrent requests.
+  @@unique([packId, date])
+  @@index([date])
+}
