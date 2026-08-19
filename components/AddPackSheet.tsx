@@ -2,15 +2,19 @@
 
 import { useTransition } from 'react'
 import { createPack } from '@/app/actions'
+import { getCurrency } from '@/lib/currency'
 
 export function AddPackSheet({
+  currency,
   onClose,
   onDone,
 }: {
+  currency: string
   onClose: () => void
   onDone: (toast: string) => void
 }) {
   const [pending, start] = useTransition()
+  const cur = getCurrency(currency)
 
   return (
     <div
@@ -44,8 +48,19 @@ export function AddPackSheet({
             <input id="total" name="total" type="number" min="1" step="1" placeholder="30" required />
           </div>
           <div className="field">
-            <label htmlFor="price">Price paid</label>
-            <input id="price" name="price" type="number" min="0" step="0.01" placeholder="360" required />
+            <label htmlFor="price">
+              Price paid (<bdi>{cur.symbol}</bdi>)
+            </label>
+            <input
+              id="price"
+              name="price"
+              type="number"
+              min="0"
+              step={cur.step}
+              inputMode="numeric"
+              placeholder={cur.placeholder}
+              required
+            />
           </div>
         </div>
 

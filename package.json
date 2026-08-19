@@ -8,7 +8,8 @@
     "start": "next start",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test lib/*.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

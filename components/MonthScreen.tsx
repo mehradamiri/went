@@ -1,16 +1,18 @@
 'use client'
 
-import { WEEKDAYS, type CalendarCell, type PackView, type buildSummary } from '@/lib/packs'
+import type { CalendarCell, PackView, buildSummary } from '@/lib/packs'
 
 export function MonthScreen({
   packs,
   summary,
   monthLabel,
+  weekdays,
   cells,
 }: {
   packs: PackView[]
   summary: ReturnType<typeof buildSummary>
   monthLabel: string
+  weekdays: string[]
   cells: CalendarCell[]
 }) {
   return (
@@ -19,13 +21,13 @@ export function MonthScreen({
         <h1>{monthLabel}</h1>
         <div className="sub">
           {summary.monthSessions} session{summary.monthSessions === 1 ? '' : 's'} ·{' '}
-          {summary.monthSpend} used
+          <bdi>{summary.monthSpend}</bdi> used
         </div>
       </header>
 
       <section className="calendar">
         <div className="calgrid dow" aria-hidden>
-          {WEEKDAYS.map((w, i) => (
+          {weekdays.map((w, i) => (
             <div key={i}>{w}</div>
           ))}
         </div>
@@ -61,7 +63,7 @@ export function MonthScreen({
           </div>
           <div className="rhs">
             <b style={{ color: p.color }}>{p.monthCount}</b>
-            <span>{p.monthSpend}</span>
+            <span><bdi>{p.monthSpend}</bdi></span>
           </div>
         </div>
       ))}

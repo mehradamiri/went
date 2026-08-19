@@ -78,14 +78,14 @@ export function DetailScreen({
           <span>
             {p.paidOn} · {p.total} sessions
           </span>
-          <b>{p.price}</b>
+          <b><bdi>{p.price}</bdi></b>
         </div>
         <div className="hr" />
         <div className="moneyrow">
           <span>
-            {p.per} a session · {p.usedMoney} used
+            <bdi>{p.per}</bdi> a session · <bdi>{p.usedMoney}</bdi> used
           </span>
-          <b className="good">{p.leftMoney} left</b>
+          <b className="good"><bdi>{p.leftMoney}</bdi> left</b>
         </div>
       </section>
 

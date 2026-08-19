@@ -10,12 +10,14 @@ generator client {
 /// A prepaid bundle of classes — e.g. "30 vinyasa sessions for $360".
 model Pack {
   id        String    @id @default(cuid())
+  userId    String
   name      String
   teacher   String
   /// Sessions included in the pack.
   total     Int
-  /// What the whole pack cost, in major currency units.
-  price     Decimal   @db.Decimal(10, 2)
+  /// What the whole pack cost, in major currency units. Wide enough for
+  /// Toman, where a single pack routinely costs millions.
+  price     Decimal   @db.Decimal(14, 2)
   /// Sessions burned before tracking started in this app.
   prior     Int       @default(0)
   /// Position in the palette; keeps a pack's colour stable across reorders.
@@ -26,13 +28,14 @@ model Pack {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  sessions Session[]
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
 
-  @@index([archived, createdAt])
+  @@index([userId, archived, createdAt])
 }
 
 /// One attended class, burned from a pack.
-model Session {
+model Attendance {
   id     String   @id @default(cuid())
   packId String
   /// Calendar day the class was attended. Date-only: no session is "at 14:03".
@@ -46,4 +49,40 @@ model Session {
   /// today" idempotent under double-taps and concurrent requests.
   @@unique([packId, date])
   @@index([date])
+}
+
+/// Someone with an account. Owns their own packs and display preferences.
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  /// scrypt hash, stored as `salt:derivedKey` hex. Never the password itself.
+  passwordHash String
+  /// "USD" | "EUR" | "IRT" (Toman)
+  currency     String   @default("USD")
+  /// "gregorian" | "jalali"
+  calendar     String   @default("gregorian")
+  /// First day of the week, 0 = Sunday .. 6 = Saturday. Null follows the
+  /// calendar's own convention (Saturday for Jalali, Sunday for Gregorian).
+  weekStart    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  packs    Pack[]
+  sessions Session[]
+}
+
+/// A signed-in browser. The cookie carries an opaque token; only its hash
+/// lives here, so a database leak cannot be replayed as a login.
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

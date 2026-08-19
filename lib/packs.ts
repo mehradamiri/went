@@ -1,11 +1,6 @@
-import {
-  type DayKey,
-  type MonthKey,
-  daysInMonth,
-  firstWeekdayOfMonth,
-  formatDay,
-  monthOf,
-} from './date'
+import { type Calendar, type Weekday, leadingBlanks } from './calendar'
+import { type DayKey, formatDayShort } from './date'
+import { formatMoney } from './currency'
 
 /** One entry per pack, cycled by `hue`, straight from the design. */
 export const HUES = [
@@ -13,18 +8,6 @@ export const HUES = [
   { color: '#e8a020', shadow: '#bd7f0f', soft: '#fbeccd' },
   { color: '#8b5cd6', shadow: '#6c44ad', soft: '#e8ddf8' },
 ] as const
-
-export const CURRENCY = '$'
-
-export function money(n: number, currency = CURRENCY) {
-  return (
-    currency +
-    (Math.round(n * 100) / 100).toLocaleString('en-US', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    })
-  )
-}
 
 /**
  * Shape the UI needs, decoupled from Prisma's model types. Dates are already
@@ -45,12 +28,21 @@ export type PackRecord = {
   days: DayKey[]
 }
 
+/** Everything display-side needs to know about the viewer's preferences. */
+export type ViewContext = {
+  today: DayKey
+  /** Month key in `cal`'s reckoning — Gregorian `YYYY-MM` or Jalali `jYYYY-MM`. */
+  month: string
+  cal: Calendar
+  currency: string
+  /** 0 = Sunday .. 6 = Saturday. */
+  weekStart: Weekday
+}
+
 export type PackView = ReturnType<typeof buildPackView>
 
-export function buildPackView(
-  pack: PackRecord,
-  ctx: { today: DayKey; month: MonthKey; currency?: string },
-) {
+export function buildPackView(pack: PackRecord, ctx: ViewContext) {
+  const { cal, currency } = ctx
   const h = HUES[pack.hue % HUES.length]
   const days = [...pack.days].sort()
   const used = Math.min(pack.prior + days.length, pack.total)
@@ -58,8 +50,9 @@ export function buildPackView(
   const per = pack.total > 0 ? pack.price / pack.total : 0
   const pct = pack.total > 0 ? Math.round((used / pack.total) * 100) : 0
 
-  const monthDays = days.filter((d) => monthOf(d) === ctx.month)
-  const cur = ctx.currency ?? CURRENCY
+  // "This month" means the viewer's month — in Jalali, Mordad, not August.
+  const monthDays = days.filter((d) => cal.monthKeyOf(d) === ctx.month)
+  const m = (n: number) => formatMoney(n, currency)
 
   return {
     id: pack.id,
@@ -77,38 +70,42 @@ export function buildPackView(
     isDone: left <= 0,
     // Two hard stops so the arc never renders a sliver of the wrong colour.
     ring: `conic-gradient(${h.color} 0% ${pct}%, ${h.soft} ${pct}% 100%)`,
-    expiry: pack.expiresAt ? `ends ${formatDay(pack.expiresAt)}` : 'no end date',
-    paidOn: pack.paidOn ? `Paid ${formatDay(pack.paidOn)}` : 'Paid',
-    price: money(pack.price, cur),
-    per: money(per, cur),
+    expiry: pack.expiresAt ? `ends ${cal.formatDay(pack.expiresAt)}` : 'no end date',
+    paidOn: pack.paidOn ? `Paid ${cal.formatDay(pack.paidOn)}` : 'Paid',
+    price: m(pack.price),
+    per: m(per),
     perRaw: per,
-    usedMoney: money(used * per, cur),
-    leftMoney: money(left * per, cur),
+    usedMoney: m(used * per),
+    leftMoney: m(left * per),
     monthCount: monthDays.length,
-    monthSpend: money(monthDays.length * per, cur),
+    monthSpend: m(monthDays.length * per),
     /** One tick per session in the pack; filled ones are burned. */
     ticks: Array.from({ length: pack.total }, (_, k) => k < used),
   }
 }
 
-export function buildSummary(packs: PackView[], month: MonthKey, currency = CURRENCY) {
+export function buildSummary(packs: PackView[], ctx: ViewContext) {
   const monthSessions = packs.reduce((a, p) => a + p.monthCount, 0)
   const monthSpend = packs.reduce((a, p) => a + p.monthCount * p.perRaw, 0)
 
   // "Weeks you actually showed up" — distinct calendar weeks of the month
   // touched by any session, so three classes in one week still count as one.
+  const { cal, month } = ctx
+  // Which calendar week a day falls in depends on where the week starts, so a
+  // Saturday-start viewer can legitimately see a different streak count.
+  const offset = leadingBlanks(cal, month, ctx.weekStart)
   const weeks = new Set<number>()
-  const offset = firstWeekdayOfMonth(month)
+
   for (const p of packs) {
     for (const d of p.days) {
-      if (monthOf(d) !== month) continue
-      weeks.add(Math.floor((Number(d.slice(8, 10)) - 1 + offset) / 7))
+      if (cal.monthKeyOf(d) !== month) continue
+      weeks.add(Math.floor((cal.dayOfMonth(d) - 1 + offset) / 7))
     }
   }
 
   return {
     monthSessions,
-    monthSpend: money(monthSpend, currency),
+    monthSpend: formatMoney(monthSpend, ctx.currency),
     streak: weeks.size,
     activeCount: packs.filter((p) => p.left > 0).length,
   }
@@ -122,20 +119,16 @@ export type CalendarCell = {
   isFuture: boolean
 }
 
-export function buildCalendar(
-  packs: PackView[],
-  month: MonthKey,
-  today: DayKey,
-): CalendarCell[] {
+export function buildCalendar(packs: PackView[], ctx: ViewContext): CalendarCell[] {
+  const { cal, month, today } = ctx
   const cells: CalendarCell[] = []
-  const lead = firstWeekdayOfMonth(month)
 
-  for (let i = 0; i < lead; i++) {
+  for (let i = 0; i < leadingBlanks(cal, month, ctx.weekStart); i++) {
     cells.push({ key: `pad-${i}`, day: null, dots: [], isToday: false, isFuture: false })
   }
 
-  for (let d = 1; d <= daysInMonth(month); d++) {
-    const key = `${month}-${String(d).padStart(2, '0')}`
+  for (let d = 1; d <= cal.daysInMonth(month); d++) {
+    const key = cal.dayKeyAt(month, d)
     cells.push({
       key,
       day: d,
@@ -148,4 +141,4 @@ export function buildCalendar(
   return cells
 }
 
-export const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+export { formatDayShort }

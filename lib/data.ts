@@ -8,11 +8,11 @@ import type { PackRecord } from './packs'
  * take: `Decimal` money becomes a number and every date becomes a day key, so
  * nothing downstream has to know how the columns are stored.
  */
-export async function getPacks(): Promise<PackRecord[]> {
+export async function getPacks(userId: string): Promise<PackRecord[]> {
   const packs = await prisma.pack.findMany({
-    where: { archived: false },
+    where: { userId, archived: false },
     orderBy: { createdAt: 'asc' },
-    include: { sessions: { orderBy: { date: 'asc' } } },
+    include: { attendances: { orderBy: { date: 'asc' } } },
   })
 
   return packs.map((p) => ({
@@ -25,6 +25,6 @@ export async function getPacks(): Promise<PackRecord[]> {
     hue: p.hue,
     expiresAt: p.expiresAt ? toDayKey(p.expiresAt) : null,
     paidOn: p.paidOn ? toDayKey(p.paidOn) : null,
-    days: p.sessions.map((s) => toDayKey(s.date)),
+    days: p.attendances.map((s) => toDayKey(s.date)),
   }))
 }

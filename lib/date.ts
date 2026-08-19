@@ -32,6 +32,14 @@ export function monthOf(day: DayKey): MonthKey {
   return day.slice(0, 7)
 }
 
+export function formatDayShort(day: DayKey) {
+  return fromDayKey(day).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 export function monthBounds(month: MonthKey): { start: Date; end: Date } {
   const [y, m] = month.split('-').map(Number)
   return {

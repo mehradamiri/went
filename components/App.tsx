@@ -1,14 +1,16 @@
 'use client'
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react'
-import type { DayKey, MonthKey } from '@/lib/date'
-import { formatMonth } from '@/lib/date'
+import type { DayKey } from '@/lib/date'
+import { type CalendarId, type Weekday, getCalendar, weekdayLabels } from '@/lib/calendar'
 import {
   type PackRecord,
+  type ViewContext,
   buildCalendar,
   buildPackView,
   buildSummary,
 } from '@/lib/packs'
+import { SettingsSheet } from './SettingsSheet'
 import { type ActionResult, logToday, setUsed, undoToday } from '@/app/actions'
 import { PacksScreen } from './PacksScreen'
 import { MonthScreen } from './MonthScreen'
@@ -29,14 +31,25 @@ export function App({
   packs: serverPacks,
   today,
   month,
+  calendarId,
+  currency,
+  weekStart,
+  weekStartSetting,
+  userName,
 }: {
   packs: PackRecord[]
   today: DayKey
-  month: MonthKey
+  month: string
+  calendarId: CalendarId
+  currency: string
+  weekStart: Weekday
+  weekStartSetting: number | null
+  userName: string
 }) {
   const [screen, setScreen] = useState<Screen>('list')
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; packId?: string } | null>(null)
   const [, startTransition] = useTransition()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -106,8 +119,10 @@ export function App({
     })
   }
 
-  const views = packs.map((p) => buildPackView(p, { today, month }))
-  const summary = buildSummary(views, month)
+  const cal = getCalendar(calendarId)
+  const ctx: ViewContext = { today, month, cal, currency, weekStart }
+  const views = packs.map((p) => buildPackView(p, ctx))
+  const summary = buildSummary(views, ctx)
   const open = views.find((p) => p.id === openId) ?? views[0]
 
   const onLog = (packId: string) =>
@@ -130,10 +145,11 @@ export function App({
         <PacksScreen
           packs={views}
           summary={summary}
-          monthLabel={formatMonth(month)}
+          monthLabel={cal.monthLabel(month)}
           onOpen={openPack}
           onLog={onLog}
           onAdd={() => setAdding(true)}
+          onSettings={() => setSettingsOpen(true)}
         />
       )}
 
@@ -141,8 +157,9 @@ export function App({
         <MonthScreen
           packs={views}
           summary={summary}
-          monthLabel={formatMonth(month, { year: true })}
-          cells={buildCalendar(views, month, today)}
+          monthLabel={cal.monthLabel(month, { year: true })}
+          weekdays={weekdayLabels(cal, weekStart)}
+          cells={buildCalendar(views, ctx)}
         />
       )}
 
@@ -183,11 +200,22 @@ export function App({
 
       {adding && (
         <AddPackSheet
+          currency={currency}
           onClose={() => setAdding(false)}
           onDone={(text) => {
             setAdding(false)
             flash(text)
           }}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsSheet
+          currency={currency}
+          calendarId={calendarId}
+          weekStartSetting={weekStartSetting}
+          userName={userName}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
     </div>

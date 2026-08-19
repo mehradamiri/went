@@ -1,5 +1,6 @@
 'use client'
 
+import { isLongAmount } from '@/lib/currency'
 import type { PackView, buildSummary } from '@/lib/packs'
 
 export function PacksScreen({
@@ -9,6 +10,7 @@ export function PacksScreen({
   onOpen,
   onLog,
   onAdd,
+  onSettings,
 }: {
   packs: PackView[]
   summary: ReturnType<typeof buildSummary>
@@ -16,6 +18,7 @@ export function PacksScreen({
   onOpen: (id: string) => void
   onLog: (id: string) => void
   onAdd: () => void
+  onSettings: () => void
 }) {
   return (
     <div className="scroll">
@@ -26,9 +29,22 @@ export function PacksScreen({
             {summary.activeCount} pack{summary.activeCount === 1 ? '' : 's'} going
           </div>
         </div>
-        <div className="streak">
-          <i />
-          <span>{summary.streak} wks</span>
+        <div className="headtools">
+          <div className="streak">
+            <i />
+            <span>{summary.streak} wks</span>
+          </div>
+          <button className="gear" onClick={onSettings} aria-label="Settings">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="2.2" />
+              <path
+                d="M12 2.5v2.2M12 19.3v2.2M21.5 12h-2.2M4.7 12H2.5M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6M18.7 18.7l-1.6-1.6M6.9 6.9L5.3 5.3"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -38,7 +54,9 @@ export function PacksScreen({
           <span>sessions gone</span>
         </div>
         <div className="tile plain">
-          <b>{summary.monthSpend}</b>
+          <b className={isLongAmount(summary.monthSpend) ? 'long' : undefined}>
+            <bdi>{summary.monthSpend}</bdi>
+          </b>
           <span>used up</span>
         </div>
       </div>
@@ -65,7 +83,7 @@ export function PacksScreen({
                 {p.teacher} · {p.expiry}
               </div>
               <div className="pill">
-                {p.usedMoney} of {p.price} used
+                <bdi>{p.usedMoney}</bdi> of <bdi>{p.price}</bdi> used
               </div>
             </div>
           </button>
